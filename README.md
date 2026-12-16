@@ -26,6 +26,12 @@ columns do not match, printing its real header. The map from our column
 names to the published headers is filled in from the first real file; the
 test fixture is synthetic.
 
+`checks.run_checks` builds the `stg_postings` view and runs data tests on it,
+in the spirit of dbt tests: no negative wages, the low end of a wage range not
+above the high end, a known province or territory code, months written as
+YYYY-MM, and at least one vacancy. Each rule returns its failing rows, so the
+weekly refresh can stop before bad data reaches the dashboard.
+
 ## License
 
 MIT. The data belongs to its publishers and is used under the Open
