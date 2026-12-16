@@ -19,7 +19,12 @@ occupations, a next-quarter forecast, and a public dashboard.
 Early. Wage and occupation normalisation work now: every wage is turned into
 hourly and annual figures (37.5 hours a week and 52 weeks a year unless the
 posting says otherwise), and NOC 2021 codes are split into broad category
-and TEER level. Ingestion of the monthly Job Bank files comes next.
+and TEER level. `ingest.load` appends one month of Job Bank postings to
+DuckDB, keeps rows with a bad NOC code or no wage (recording how many in a
+load log instead of dropping them silently), and refuses a file whose
+columns do not match, printing its real header. The map from our column
+names to the published headers is filled in from the first real file; the
+test fixture is synthetic.
 
 ## License
 

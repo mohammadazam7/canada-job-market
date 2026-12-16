@@ -1,0 +1,6 @@
+job_title,noc_code,city,province,wage_low,wage_high,pay_period,hours_per_week,vacancies,posted_date
+Data analyst,21223,Toronto,ON,32.00,38.00,Hour,37.5,1,2026-11-03
+Data scientist,21211,Montreal,QC,85000,100000,Year,40,2,2026-11-05
+Database administrator,22220,Calgary,AB,6000,,Month,37.5,1,2026-11-09
+Cook,63200,Vancouver,BC,18.50,19.00,Hour,NA,3,2026-11-12
+Business analyst,BAD,Toronto,ON,NA,NA,NA,NA,1,2026-11-20
