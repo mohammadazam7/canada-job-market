@@ -32,6 +32,11 @@ above the high end, a known province or territory code, months written as
 YYYY-MM, and at least one vacancy. Each rule returns its failing rows, so the
 weekly refresh can stop before bad data reaches the dashboard.
 
+`statcan.load_table` reads any Statistics Canada full-table CSV: the
+dimension columns are found between `DGUID` and `UOM`, values are scaled by
+`SCALAR_FACTOR` into plain units, and suppressed (`x`) or unavailable (`..`)
+cells are counted and skipped rather than loaded as zero.
+
 ## License
 
 MIT. The data belongs to its publishers and is used under the Open

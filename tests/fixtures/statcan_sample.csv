@@ -1,0 +1,5 @@
+"REF_DATE","GEO","DGUID","National Occupational Classification (NOC)","Job vacancy characteristics","Statistics","UOM","UOM_ID","SCALAR_FACTOR","SCALAR_ID","VECTOR","COORDINATE","VALUE","STATUS","SYMBOL","TERMINATED","DECIMALS"
+"2026-04","Ontario","2021A000235","Natural and applied sciences [2]","Type of work, all types","Job vacancies","Number","223","units","0","v1","1.1.1","12345","","","","0"
+"2026-04","Ontario","2021A000235","Natural and applied sciences [2]","Type of work, all types","Average offered hourly wage","Dollars","81","units","0","v2","1.1.2","42.15","","","","2"
+"2026-04","Yukon","2021A000260","Natural and applied sciences [2]","Type of work, all types","Job vacancies","Number","223","units","0","v3","2.1.1","","x","","","0"
+"2026-04","Canada","2021A000011124","Total, all occupations","Type of work, all types","Job vacancies","Number","223","thousands","3","v4","3.1.1","512.4","","","","1"
