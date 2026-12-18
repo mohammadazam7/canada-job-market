@@ -25,6 +25,10 @@ CHECKS: dict[str, str] = {
         "select * from stg_postings where not regexp_full_match(month, '\\d{4}-(0[1-9]|1[0-2])')"
     ),
     "positive_vacancies": "select * from stg_postings where vacancies < 1",
+    "unique_posting_id": (
+        "select posting_id, count(*) as copies from stg_postings"
+        " where posting_id is not null group by posting_id having count(*) > 1"
+    ),
 }
 
 

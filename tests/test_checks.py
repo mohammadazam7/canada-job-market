@@ -22,8 +22,8 @@ def test_each_rule_catches_its_problem() -> None:
     con = loaded()
     con.execute(
         "insert into postings values"
-        " ('2026-13', 'x', null, null, null, 'Nowhere', 'zz', 30, 20, 1, 1, 0, null),"
-        " ('2026-11', 'y', null, null, null, 'Toronto', 'on ', -5, 10, 1, 1, 2, null)"
+        " ('2026-13', 'x', null, null, null, 'Nowhere', 'zz', 30, 20, 1, 1, 0, null, null),"
+        " ('2026-11', 'y', null, null, null, 'Toronto', 'on ', -5, 10, 1, 1, 2, null, null)"
     )
     result = run_checks(con)
     assert result == {
@@ -32,6 +32,7 @@ def test_each_rule_catches_its_problem() -> None:
         "known_province": 1,  # 'on ' is trimmed and upper-cased, so only 'zz' fails
         "month_format": 1,
         "positive_vacancies": 1,
+        "unique_posting_id": 0,
     }
     assert failing_rows(con, "known_province")[0][6] == "ZZ"
 

@@ -26,7 +26,10 @@ columns do not match, printing its real header. The map from our column
 names to the published headers (`JOB_BANK_COLUMNS`) was read from the
 November 2026 English file. The published files end in `.csv` but are
 tab-separated and UTF-16 encoded; the loader detects both, and turns the
-file's `YYYY/MM/DD` dates into ISO dates. The test fixtures are invented rows,
+file's `YYYY/MM/DD` dates into ISO dates. Province names (English or
+French) become two-letter codes, hours count as weekly only when the posting
+says its hours are per week, and the `unique_posting_id` check flags
+postings that appear more than once in a file. The test fixtures are invented rows,
 one set in the published layout.
 
 `checks.run_checks` builds the `stg_postings` view and runs data tests on it,

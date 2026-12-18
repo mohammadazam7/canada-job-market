@@ -69,7 +69,7 @@ def test_real_file_format_is_sniffed() -> None:
 def test_loads_the_published_format_with_the_default_map() -> None:
     """Invented rows in the published layout: tab-separated, UTF-16, real headers."""
     con = duckdb.connect()
-    assert load(con, REAL, "2026-11") == 3
+    assert load(con, REAL, "2026-11") == 5
     rows = con.execute(
         "select job_title, noc_code, posted_date, annual_low from postings order by posted_date"
     ).fetchall()
@@ -83,3 +83,36 @@ def test_bad_date_is_an_error() -> None:
     assert _date("NA") is None and _date("2026-1-5") == "2026-01-05"
     with pytest.raises(ValueError):
         _date("Nov 2")
+
+
+def test_province_names_become_codes() -> None:
+    from jobmarket.ingest import province_code
+
+    assert province_code("Ontario") == "ON" and province_code("Québec") == "QC"
+    assert province_code("Colombie-Britannique") == "BC" and province_code("on") == "ON"
+    assert province_code("NA") is None and province_code("Atlantis") == "Atlantis"
+    con = duckdb.connect()
+    load(con, REAL, "2026-11")
+    provinces = {r[0] for r in con.execute("select distinct province from postings").fetchall()}
+    assert provinces == {"ON", "AB", "BC", "QC"}
+
+
+def test_hours_count_only_when_stated_per_week() -> None:
+    con = duckdb.connect()
+    load(con, REAL, "2026-11")
+    cook = con.execute(
+        "select annual_low from postings where job_title = 'cook' limit 1"
+    ).fetchone()
+    baker = con.execute("select annual_low from postings where job_title = 'baker'").fetchone()
+    assert cook == (pytest.approx(18.5 * 40 * 52),)  # 40 hours a week
+    assert baker == (pytest.approx(20 * 37.5 * 52),)  # 8 hours a day: default week used
+
+
+def test_duplicate_postings_are_flagged() -> None:
+    from jobmarket.checks import failing_rows, run_checks
+
+    con = duckdb.connect()
+    load(con, REAL, "2026-11")
+    assert run_checks(con)["unique_posting_id"] == 1
+    assert failing_rows(con, "unique_posting_id") == [("1003", 2)]
+    assert run_checks(con)["known_province"] == 0

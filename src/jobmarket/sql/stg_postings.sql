@@ -14,5 +14,6 @@ select
     annual_low,
     annual_high,
     coalesce(vacancies, 1) as vacancies,
-    posted_date
+    posted_date,
+    posting_id
 from postings;
