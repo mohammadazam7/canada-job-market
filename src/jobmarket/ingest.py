@@ -1,10 +1,14 @@
 """Load monthly Job Bank posting files into DuckDB.
 
-The column names of the published CSV are not documented on the dataset page,
-so the loader takes an explicit map from our canonical names to the file's
-headers and fails with the real header when a mapped column is missing. The
-map for the published files lives in JOB_BANK_COLUMNS and is filled from the
-first real file; tests use a small synthetic fixture with canonical headers.
+The column names of the published files are not documented on the dataset
+page, so the loader takes an explicit map from our canonical names to the
+file's headers and fails with the real header when a mapped column is
+missing. JOB_BANK_COLUMNS holds the map for the published files, read from the
+November 2026 English file.
+
+The published ".csv" files are in fact tab-separated and UTF-16 encoded with
+a byte order mark; read_options sniffs both, so plain UTF-8 comma files (the
+test fixtures) load the same way.
 
 Cells reading "NA" mean the information was not available (dataset notes).
 """
@@ -31,19 +35,53 @@ CANONICAL = (
     "posted_date",
 )
 
-# Canonical name -> header in the published Job Bank CSV. Filled from a real file.
-JOB_BANK_COLUMNS: dict[str, str] = {}
+# Canonical name -> header in the published Job Bank files (checked against the
+# November 2026 English file, 65 columns).
+JOB_BANK_COLUMNS: dict[str, str] = {
+    "job_title": "Job Title",
+    "noc_code": "NOC21 Code",
+    "city": "City",
+    "province": "Province/Territory",
+    "wage_low": "Salary Minimum",
+    "wage_high": "Salary Maximum",
+    "pay_period": "Salary Per",
+    "hours_per_week": "Hours Maximum",
+    "vacancies": "Vacancy Count",
+    "posted_date": "First Posting Date",
+}
 
 
 class SchemaError(ValueError):
     pass
 
 
+def read_options(path: Path) -> dict[str, str]:
+    """Encoding and delimiter of a postings file, from its first bytes."""
+    head = path.open("rb").read(4096)
+    if head.startswith((b"\xff\xfe", b"\xfe\xff")):
+        encoding, text = "utf-16", head.decode("utf-16", errors="ignore")
+    else:
+        encoding, text = "utf-8", head.decode("utf-8", errors="ignore")
+    first = text.lstrip("\ufeff").splitlines()[0] if text else ""
+    delim = "\t" if first.count("\t") > first.count(",") else ","
+    return {"encoding": encoding, "delim": delim}
+
+
+def _read(con: duckdb.DuckDBPyConnection, path: Path) -> duckdb.DuckDBPyRelation:
+    # The SQL read_csv reads UTF-16; the Python read_csv method only takes UTF-8.
+    opts = read_options(path)
+    quoted = str(path).replace("'", "''")
+    delim = "\\t" if opts["delim"] == "\t" else opts["delim"]
+    return con.sql(
+        f"select * from read_csv('{quoted}', header=true, all_varchar=true,"
+        f" delim=E'{delim}', encoding='{opts['encoding']}')"
+    )
+
+
 def _header(path: Path) -> list[str]:
     con = duckdb.connect()
     try:
-        rel = con.read_csv(str(path), header=True, all_varchar=True)
-        return list(rel.columns)
+        return list(_read(con, path).columns)
     finally:
         con.close()
 
@@ -54,6 +92,17 @@ def check_columns(path: Path, column_map: Mapping[str, str]) -> None:
     if missing:
         wanted = ", ".join(f"{c} (as {column_map.get(c, c)!r})" for c in missing)
         raise SchemaError(f"{path.name} lacks {wanted}; its header is: {header}")
+
+
+def _date(value: str | None) -> str | None:
+    """ISO date from the file's YYYY/MM/DD (or already ISO) text; None when missing."""
+    if value is None or value.strip() in ("", "NA"):
+        return None
+    text = value.strip().replace("/", "-")
+    parts = text.split("-")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        raise ValueError(f"unexpected date: {value!r}")
+    return f"{int(parts[0]):04d}-{int(parts[1]):02d}-{int(parts[2]):02d}"
 
 
 def _num(value: str | None) -> float | None:
@@ -91,9 +140,7 @@ def load(
     src = duckdb.connect()
     try:
         cols = ", ".join(f'"{cmap.get(c, c)}" as {c}' for c in CANONICAL)
-        raw = src.execute(
-            f"select {cols} from read_csv(?, header=true, all_varchar=true)", [str(path)]
-        ).fetchall()
+        raw = _read(src, path).project(cols).fetchall()
     finally:
         src.close()
 
@@ -130,7 +177,7 @@ def load(
                 rec["province"],
                 *wages,
                 int(vac) if vac is not None else None,
-                rec["posted_date"],
+                _date(rec["posted_date"]),
             )
         )
     if rows:

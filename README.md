@@ -23,8 +23,11 @@ and TEER level. `ingest.load` appends one month of Job Bank postings to
 DuckDB, keeps rows with a bad NOC code or no wage (recording how many in a
 load log instead of dropping them silently), and refuses a file whose
 columns do not match, printing its real header. The map from our column
-names to the published headers is filled in from the first real file; the
-test fixture is synthetic.
+names to the published headers (`JOB_BANK_COLUMNS`) was read from the
+November 2026 English file. The published files end in `.csv` but are
+tab-separated and UTF-16 encoded; the loader detects both, and turns the
+file's `YYYY/MM/DD` dates into ISO dates. The test fixtures are invented rows,
+one set in the published layout.
 
 `checks.run_checks` builds the `stg_postings` view and runs data tests on it,
 in the spirit of dbt tests: no negative wages, the low end of a wage range not

@@ -54,3 +54,32 @@ def test_missing_column_shows_the_real_header(tmp_path: Path) -> None:
     assert "['title', 'noc']" in str(err.value)
     assert all(c in str(err.value) for c in ("job_title", "noc_code"))
     assert len(CANONICAL) == 10
+
+
+REAL = Path(__file__).parent / "fixtures" / "jobbank_real_format.csv"
+
+
+def test_real_file_format_is_sniffed() -> None:
+    from jobmarket.ingest import read_options
+
+    assert read_options(REAL) == {"encoding": "utf-16", "delim": "\t"}
+    assert read_options(FIXTURE) == {"encoding": "utf-8", "delim": ","}
+
+
+def test_loads_the_published_format_with_the_default_map() -> None:
+    """Invented rows in the published layout: tab-separated, UTF-16, real headers."""
+    con = duckdb.connect()
+    assert load(con, REAL, "2026-11") == 3
+    rows = con.execute(
+        "select job_title, noc_code, posted_date, annual_low from postings order by posted_date"
+    ).fetchall()
+    assert rows[0] == ("data analyst", "21223", "2026-11-02", pytest.approx(32 * 37.5 * 52))
+    assert rows[1][2] == "2026-11-03"
+
+
+def test_bad_date_is_an_error() -> None:
+    from jobmarket.ingest import _date
+
+    assert _date("NA") is None and _date("2026-1-5") == "2026-01-05"
+    with pytest.raises(ValueError):
+        _date("Nov 2")
