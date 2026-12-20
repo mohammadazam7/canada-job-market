@@ -46,7 +46,9 @@ cells are counted and skipped rather than loaded as zero.
 `marts.build_marts` builds the analysis tables on the staging view. The first,
 `mart_postings_by_category`, has postings, vacancies and the median offered
 hourly wage (low end of the range) by month, province and NOC broad
-category, counting a posting listed twice in a file once.
+category, counting a posting listed twice in a file once. `mart_top_titles`
+ranks the ten most posted job titles in each of those groups, comparing
+titles in lower case.
 
 ## License
 
