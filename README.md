@@ -48,7 +48,9 @@ cells are counted and skipped rather than loaded as zero.
 hourly wage (low end of the range) by month, province and NOC broad
 category, counting a posting listed twice in a file once. `mart_top_titles`
 ranks the ten most posted job titles in each of those groups, comparing
-titles in lower case.
+titles in lower case. `mart_category_change` compares each group's postings
+with the calendar month before; if that month was not loaded, the change is
+left empty rather than measured across the gap.
 
 ## License
 

@@ -12,7 +12,11 @@ REAL = Path(__file__).parent / "fixtures" / "jobbank_real_format.csv"
 def mart() -> list[tuple[object, ...]]:
     con = duckdb.connect()
     load(con, REAL, "2026-11")
-    assert build_marts(con) == ["mart_postings_by_category", "mart_top_titles"]
+    assert build_marts(con) == [
+        "mart_postings_by_category",
+        "mart_top_titles",
+        "mart_category_change",
+    ]
     return con.execute("select * from mart_postings_by_category").fetchall()
 
 
@@ -58,3 +62,26 @@ def test_top_titles_rank_and_dedupe() -> None:
     assert rows == [("data analyst", 2, 1), ("statistician", 1, 2)]
     bc = con.execute("select postings from mart_top_titles where province = 'BC'").fetchall()
     assert bc == [(1,)]  # the duplicated cook posting counts once
+
+
+def test_category_change_needs_the_calendar_month_before() -> None:
+    con = duckdb.connect()
+    load(con, REAL, "2026-09")
+    load(con, REAL, "2026-11")
+    load(con, REAL, "2026-12")
+    con.execute(
+        "insert into postings (month, job_title, noc_code, broad_category, teer, province,"
+        " vacancies, posting_id) values"
+        " ('2026-12', 'statistician', '21210', 'Natural and applied sciences', 't', 'ON',"
+        " 1, '2002')"
+    )
+    build_marts(con)
+    rows = con.execute(
+        "select month, postings, previous_postings, change, change_pct"
+        " from mart_category_change where province = 'ON' order by month"
+    ).fetchall()
+    assert rows == [
+        ("2026-09", 1, None, None, None),
+        ("2026-11", 1, None, None, None),  # October is missing, so no change
+        ("2026-12", 2, 1, 1, 100.0),
+    ]

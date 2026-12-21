@@ -12,7 +12,7 @@ import duckdb
 
 from jobmarket.checks import build_staging
 
-MARTS = ("mart_postings_by_category", "mart_top_titles")
+MARTS = ("mart_postings_by_category", "mart_top_titles", "mart_category_change")
 
 
 def build_marts(con: duckdb.DuckDBPyConnection) -> list[str]:
