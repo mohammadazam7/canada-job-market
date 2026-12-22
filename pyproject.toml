@@ -13,6 +13,9 @@ authors = [{ name = "Mohammad Azam" }]
 keywords = ["canada", "job-bank", "statistics-canada", "duckdb", "labour-market"]
 dependencies = ["duckdb>=1.1"]
 
+[project.scripts]
+jobmarket = "jobmarket.cli:main"
+
 [project.urls]
 Repository = "https://github.com/mohammadazam7/canada-job-market"
 

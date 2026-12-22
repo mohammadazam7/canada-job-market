@@ -52,6 +52,19 @@ titles in lower case. `mart_category_change` compares each group's postings
 with the calendar month before; if that month was not loaded, the change is
 left empty rather than measured across the gap.
 
+## Run it
+
+```bash
+pip install -e .
+jobmarket load job_bank_2026_11.csv --month 2026-11 --db jobmarket.duckdb
+```
+
+The command loads the month into the DuckDB file, rebuilds the marts and prints
+each quality check. Loading a month that is already there replaces it, so a
+corrected file can be loaded again; `--strict` exits with status 1 when a check
+fails, for a scheduled job. The monthly files come from the Job Bank open data
+page and are not kept in this repository.
+
 ## License
 
 MIT. The data belongs to its publishers and is used under the Open
