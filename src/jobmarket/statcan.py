@@ -6,6 +6,10 @@ SCALAR_FACTOR, SCALAR_ID, VECTOR, COORDINATE, VALUE, STATUS, SYMBOL,
 TERMINATED and DECIMALS. The dimension columns differ by table, so they are
 read as whatever lies between DGUID and UOM rather than named in advance.
 
+Each value is stored once per dimension, with its VECTOR (the series ID), so the
+members of one observation can be put back side by side: ``vacancies_wide``
+does that for the Job Vacancy and Wage Survey tables.
+
 VALUE is scaled by SCALAR_FACTOR ("units", "thousands", ...) so every row is
 in plain units. Rows whose STATUS is "x" (suppressed) or ".." (not available)
 have no value and are counted, not loaded as zero.
@@ -44,18 +48,20 @@ def load_table(con: duckdb.DuckDBPyConnection, path: Path, table_id: str) -> dic
         header = list(rel.columns)
         dims = dimensions(header)
         cols = ", ".join(
-            f'"{c}"' for c in ["REF_DATE", "GEO", *dims, "UOM", "SCALAR_FACTOR", "VALUE", "STATUS"]
+            f'"{c}"'
+            for c in ["REF_DATE", "GEO", *dims, "UOM", "SCALAR_FACTOR", "VECTOR", "VALUE", "STATUS"]
         )
         raw = src.execute(f"select {cols} from rel").fetchall()
     finally:
         src.close()
     con.execute(
         "create table if not exists statcan_values (table_id varchar, ref_date varchar,"
-        " geo varchar, dimension varchar, member varchar, uom varchar, value double)"
+        " geo varchar, dimension varchar, member varchar, uom varchar, vector varchar,"
+        " value double)"
     )
     rows, skipped = [], 0
     for r in raw:
-        ref, geo, *dim_vals, uom, scale, value, status = r
+        ref, geo, *dim_vals, uom, scale, vector, value, status = r
         if value in (None, "") or (status or "").strip() in NO_VALUE:
             skipped += 1
             continue
@@ -65,7 +71,38 @@ def load_table(con: duckdb.DuckDBPyConnection, path: Path, table_id: str) -> dic
         scaled = float(value) * factor
         # One row per dimension keeps the table generic; marts pivot what they need.
         for dim, member in zip(dims, dim_vals, strict=True):
-            rows.append((table_id, ref, geo, dim, member, uom, scaled))
+            rows.append((table_id, ref, geo, dim, member, uom, vector, scaled))
     if rows:
-        con.executemany("insert into statcan_values values (?, ?, ?, ?, ?, ?, ?)", rows)
+        con.executemany("insert into statcan_values values (?, ?, ?, ?, ?, ?, ?, ?)", rows)
     return {"observations": len(raw) - skipped, "skipped": skipped}
+
+
+def vacancies_wide(con: duckdb.DuckDBPyConnection, table_id: str) -> list[tuple[object, ...]]:
+    """One row per month, region and occupation group of a vacancy table: the number
+    of vacancies and the average offered hourly wage side by side (None when the
+    table has no value for one of them). Only "all types of work" rows are used."""
+    return con.execute(
+        """
+        with obs as (
+            select vector, ref_date, geo,
+                   max(case when dimension like 'National Occupational Classification%'
+                       then member end) as occupation,
+                   max(case when dimension = 'Job vacancy characteristics'
+                       then member end) as characteristic,
+                   max(case when dimension = 'Statistics' then member end) as statistic,
+                   max(value) as value
+            from statcan_values
+            where table_id = ?
+            group by vector, ref_date, geo
+        )
+        select ref_date, geo, occupation,
+               max(case when statistic = 'Job vacancies' then value end) as vacancies,
+               max(case when statistic = 'Average offered hourly wage' then value end)
+                   as hourly_wage
+        from obs
+        where characteristic = 'Type of work, all types'
+        group by ref_date, geo, occupation
+        order by ref_date, geo, occupation
+        """,
+        [table_id],
+    ).fetchall()

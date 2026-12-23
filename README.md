@@ -42,6 +42,9 @@ weekly refresh can stop before bad data reaches the dashboard.
 dimension columns are found between `DGUID` and `UOM`, values are scaled by
 `SCALAR_FACTOR` into plain units, and suppressed (`x`) or unavailable (`..`)
 cells are counted and skipped rather than loaded as zero.
+`statcan.vacancies_wide` puts the vacancy count and the average offered hourly
+wage of each month, region and occupation group side by side, using the series
+ID each value keeps, ready to compare with the Job Bank postings.
 
 `marts.build_marts` builds the analysis tables on the staging view. The first,
 `mart_postings_by_category`, has postings, vacancies and the median offered

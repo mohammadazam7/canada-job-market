@@ -5,7 +5,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from jobmarket.statcan import StatCanFormatError, dimensions, load_table
+from jobmarket.statcan import StatCanFormatError, dimensions, load_table, vacancies_wide
 
 FIXTURE = Path(__file__).parent / "fixtures" / "statcan_sample.csv"
 
@@ -53,3 +53,20 @@ def test_one_row_per_dimension() -> None:
     con = duckdb.connect()
     load_table(con, FIXTURE, "t")
     assert con.execute("select count(*) from statcan_values").fetchone() == (9,)
+
+
+def test_vacancies_and_wages_side_by_side() -> None:
+    con = duckdb.connect()
+    load_table(con, FIXTURE, "t")
+    rows = vacancies_wide(con, "t")
+    assert rows == [
+        ("2026-04", "Canada", "Total, all occupations", pytest.approx(512_400.0), None),
+        (
+            "2026-04",
+            "Ontario",
+            "Natural and applied sciences [2]",
+            pytest.approx(12_345.0),
+            pytest.approx(42.15),
+        ),
+    ]
+    assert vacancies_wide(con, "another table") == []
