@@ -17,9 +17,12 @@ have no value and are counted, not loaded as zero.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import duckdb
+
+from jobmarket.ingest import province_code
 
 SCALES = {"units": 1, "tens": 10, "hundreds": 100, "thousands": 1_000, "millions": 1_000_000}
 NO_VALUE = {"x", "..", "F"}
@@ -105,4 +108,54 @@ def vacancies_wide(con: duckdb.DuckDBPyConnection, table_id: str) -> list[tuple[
         order by ref_date, geo, occupation
         """,
         [table_id],
+    ).fetchall()
+
+
+def postings_vs_vacancies(
+    con: duckdb.DuckDBPyConnection, table_id: str
+) -> list[tuple[object, ...]]:
+    """Job Bank postings next to the survey's vacancies, by quarter, province and NOC
+    broad category.
+
+    The Job Vacancy and Wage Survey is quarterly and dated by the quarter's first
+    month, so each posting month is counted in the quarter that contains it. Survey
+    regions are matched to the postings' province codes and occupation groups by name,
+    with the "[n]" code StatCan appends removed. ``jobbank_vacancies`` sums the vacancy
+    count of each posting; ``per_100`` is how many of them Job Bank listed for every 100
+    vacancies the survey estimated. It shows how much of the market Job Bank sees, and
+    is None where the survey has no figure for that group.
+    """
+    vac = vacancies_wide(con, table_id)
+    if not vac:
+        return []
+    con.execute(
+        "create or replace temp table _vac (quarter varchar, province varchar,"
+        " broad_category varchar, vacancies double)"
+    )
+    rows = []
+    for ref_date, geo, occupation, vacancies, _wage in vac:
+        code = province_code(str(geo))
+        if code is None or len(code) != 2 or occupation is None:
+            continue
+        group = re.sub(r"\s*\[\d+\]$", "", str(occupation))
+        rows.append((str(ref_date), code, group, vacancies))
+    if rows:
+        con.executemany("insert into _vac values (?, ?, ?, ?)", rows)
+    return con.execute(
+        """
+        with p as (
+            select strftime(date_trunc('quarter', strptime(month || '-01', '%Y-%m-%d')),
+                            '%Y-%m') as quarter,
+                   province, broad_category, sum(vacancies) as jobbank_vacancies
+            from postings
+            where province is not null and broad_category is not null
+            group by all
+        )
+        select p.quarter, p.province, p.broad_category, p.jobbank_vacancies, v.vacancies,
+               case when v.vacancies > 0
+                    then round(100.0 * p.jobbank_vacancies / v.vacancies, 1) end as per_100
+        from p
+        left join _vac v using (quarter, province, broad_category)
+        order by p.quarter, p.province, p.broad_category
+        """
     ).fetchall()

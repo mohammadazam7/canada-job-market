@@ -5,7 +5,13 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from jobmarket.statcan import StatCanFormatError, dimensions, load_table, vacancies_wide
+from jobmarket.statcan import (
+    StatCanFormatError,
+    dimensions,
+    load_table,
+    postings_vs_vacancies,
+    vacancies_wide,
+)
 
 FIXTURE = Path(__file__).parent / "fixtures" / "statcan_sample.csv"
 
@@ -70,3 +76,26 @@ def test_vacancies_and_wages_side_by_side() -> None:
         ),
     ]
     assert vacancies_wide(con, "another table") == []
+
+
+def test_postings_vs_vacancies_by_quarter_province_and_group() -> None:
+    con = duckdb.connect()
+    load_table(con, FIXTURE, "t")
+    con.execute(
+        "create table postings (month varchar, province varchar, broad_category varchar,"
+        " vacancies integer)"
+    )
+    con.execute(
+        "insert into postings values"
+        " ('2026-05', 'ON', 'Natural and applied sciences', 40),"
+        " ('2026-06', 'ON', 'Natural and applied sciences', 21),"
+        " ('2026-07', 'ON', 'Natural and applied sciences', 5),"
+        " ('2026-05', 'YT', 'Natural and applied sciences', 2)"
+    )
+    rows = postings_vs_vacancies(con, "t")
+    assert rows == [
+        ("2026-04", "ON", "Natural and applied sciences", 61, 12345.0, 0.5),
+        ("2026-04", "YT", "Natural and applied sciences", 2, None, None),  # suppressed
+        ("2026-07", "ON", "Natural and applied sciences", 5, None, None),  # not published
+    ]
+    assert postings_vs_vacancies(con, "no such table") == []

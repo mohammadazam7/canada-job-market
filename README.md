@@ -45,6 +45,9 @@ cells are counted and skipped rather than loaded as zero.
 `statcan.vacancies_wide` puts the vacancy count and the average offered hourly
 wage of each month, region and occupation group side by side, using the series
 ID each value keeps, ready to compare with the Job Bank postings.
+`statcan.postings_vs_vacancies` does that comparison: Job Bank vacancies next to
+the survey's estimate for each quarter, province and occupation group, and how many
+Job Bank lists for every 100 the survey counts.
 
 `marts.build_marts` builds the analysis tables on the staging view. The first,
 `mart_postings_by_category`, has postings, vacancies and the median offered
