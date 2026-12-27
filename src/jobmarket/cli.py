@@ -19,6 +19,7 @@ import duckdb
 from jobmarket.checks import run_checks
 from jobmarket.ingest import load
 from jobmarket.marts import build_marts
+from jobmarket.statcan import StatCanFormatError, load_table, postings_vs_vacancies
 
 MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -37,6 +38,13 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--month", type=_month, required=True, help="the month it covers, YYYY-MM")
     p.add_argument("--db", type=Path, default=Path("jobmarket.duckdb"))
     p.add_argument("--strict", action="store_true", help="exit 1 if any quality check fails")
+    v = sub.add_parser(
+        "vacancies",
+        help="load a Job Vacancy and Wage Survey table and compare it with the postings",
+    )
+    v.add_argument("file", type=Path, help="the table's CSV from Statistics Canada")
+    v.add_argument("--table", required=True, help="the table ID, e.g. 14100356")
+    v.add_argument("--db", type=Path, default=Path("jobmarket.duckdb"))
     return parser
 
 
@@ -54,11 +62,48 @@ def _replace_month(con: duckdb.DuckDBPyConnection, month: str) -> bool:
     return True
 
 
+def _vacancies(args: argparse.Namespace) -> int:
+    con = duckdb.connect(str(args.db))
+    try:
+        tables = {
+            r[0] for r in con.execute("select table_name from information_schema.tables").fetchall()
+        }
+        if "postings" not in tables:
+            print(
+                f"jobmarket: {args.db} has no postings yet; run jobmarket load first",
+                file=sys.stderr,
+            )
+            return 2
+        if "statcan_values" in tables:
+            # Loading the same table again replaces it rather than adding a second copy.
+            con.execute("delete from statcan_values where table_id = ?", [args.table])
+        try:
+            counts = load_table(con, args.file, args.table)
+        except StatCanFormatError as err:
+            print(f"jobmarket: {err}", file=sys.stderr)
+            return 2
+        rows = postings_vs_vacancies(con, args.table)
+    finally:
+        con.close()
+    print(
+        f"loaded table {args.table}: {counts['observations']:,} observations,"
+        f" {counts['skipped']:,} without a value"
+    )
+    print(f"{'quarter':<8} {'prov':<4} {'job bank':>9} {'survey':>9} {'per 100':>8}  group")
+    for quarter, prov, group, jobbank, survey, per_100 in rows:
+        survey_text = "-" if survey is None else f"{survey:,.0f}"
+        per_text = "-" if per_100 is None else f"{per_100:.1f}"
+        print(f"{quarter:<8} {prov:<4} {jobbank:>9,} {survey_text:>9} {per_text:>8}  {group}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if not args.file.is_file():
         print(f"jobmarket: no such file: {args.file}", file=sys.stderr)
         return 2
+    if args.command == "vacancies":
+        return _vacancies(args)
     con = duckdb.connect(str(args.db))
     try:
         replaced = _replace_month(con, args.month)

@@ -38,3 +38,31 @@ def test_bad_month_and_missing_file(tmp_path: Path, capsys: pytest.CaptureFixtur
         main(["load", str(REAL), "--month", "2026-13"])
     assert main(["load", str(tmp_path / "nope.csv"), "--month", "2026-11"]) == 2
     assert "no such file" in capsys.readouterr().err
+
+
+STATCAN = Path(__file__).parent / "fixtures" / "statcan_sample.csv"
+
+
+def test_vacancies_compares_and_reloading_replaces_the_table(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "jm.duckdb"
+    assert main(["vacancies", str(STATCAN), "--table", "t", "--db", str(db)]) == 2
+    assert "run jobmarket load first" in capsys.readouterr().err
+    assert main(["load", str(REAL), "--month", "2026-05", "--db", str(db)]) == 0
+    capsys.readouterr()
+
+    def stored() -> object:
+        con = duckdb.connect(str(db))
+        try:
+            return con.execute("select count(*) from statcan_values").fetchone()
+        finally:
+            con.close()
+
+    assert main(["vacancies", str(STATCAN), "--table", "t", "--db", str(db)]) == 0
+    once = stored()
+    assert main(["vacancies", str(STATCAN), "--table", "t", "--db", str(db)]) == 0
+    assert stored() == once  # the second load replaced the first
+    out = capsys.readouterr().out
+    on = [line for line in out.splitlines() if " ON " in line]
+    assert on and "12,345" in on[0] and "Natural and applied sciences" in on[0]
