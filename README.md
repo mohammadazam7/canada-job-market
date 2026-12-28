@@ -48,6 +48,10 @@ ID each value keeps, ready to compare with the Job Bank postings.
 `statcan.postings_vs_vacancies` does that comparison: Job Bank vacancies next to
 the survey's estimate for each quarter, province and occupation group, and how many
 Job Bank lists for every 100 the survey counts.
+`forecast.next_quarter` forecasts the next quarter's Job Bank vacancies for each
+province and group: the same quarter last year with the recent year-over-year change
+when a year of history exists, otherwise the latest quarter. Each row names its rule,
+and `forecast.backtest` gives the rule's mean absolute percentage error on the past.
 
 `marts.build_marts` builds the analysis tables on the staging view. The first,
 `mart_postings_by_category`, has postings, vacancies and the median offered
