@@ -66,3 +66,17 @@ def test_vacancies_compares_and_reloading_replaces_the_table(
     out = capsys.readouterr().out
     on = [line for line in out.splitlines() if " ON " in line]
     assert on and "12,345" in on[0] and "Natural and applied sciences" in on[0]
+
+
+def test_forecast_after_two_quarters(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "jm.duckdb"
+    assert main(["forecast", "--db", str(db)]) == 2
+    assert "run jobmarket load first" in capsys.readouterr().err
+    assert main(["load", str(REAL), "--month", "2026-05", "--db", str(db)]) == 0
+    assert main(["load", str(REAL), "--month", "2026-08", "--db", str(db)]) == 0
+    capsys.readouterr()
+    assert main(["forecast", "--db", str(db)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("forecast for the quarter starting 2026-10")
+    assert "last value" in out
+    assert "backtest: mean absolute error 0.0% over" in out  # the same file twice

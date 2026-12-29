@@ -68,6 +68,7 @@ left empty rather than measured across the gap.
 pip install -e .
 jobmarket load job_bank_2026_11.csv --month 2026-11 --db jobmarket.duckdb
 jobmarket vacancies 14100356.csv --table 14100356 --db jobmarket.duckdb
+jobmarket forecast --db jobmarket.duckdb
 ```
 
 The command loads the month into the DuckDB file, rebuilds the marts and prints

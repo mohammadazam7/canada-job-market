@@ -17,6 +17,7 @@ from pathlib import Path
 import duckdb
 
 from jobmarket.checks import run_checks
+from jobmarket.forecast import backtest, next_quarter
 from jobmarket.ingest import load
 from jobmarket.marts import build_marts
 from jobmarket.statcan import StatCanFormatError, load_table, postings_vs_vacancies
@@ -45,6 +46,8 @@ def _parser() -> argparse.ArgumentParser:
     v.add_argument("file", type=Path, help="the table's CSV from Statistics Canada")
     v.add_argument("--table", required=True, help="the table ID, e.g. 14100356")
     v.add_argument("--db", type=Path, default=Path("jobmarket.duckdb"))
+    f = sub.add_parser("forecast", help="forecast next quarter's vacancies from the loaded months")
+    f.add_argument("--db", type=Path, default=Path("jobmarket.duckdb"))
     return parser
 
 
@@ -97,8 +100,41 @@ def _vacancies(args: argparse.Namespace) -> int:
     return 0
 
 
+def _forecast(args: argparse.Namespace) -> int:
+    if not args.db.is_file():
+        print(f"jobmarket: no such database: {args.db}; run jobmarket load first", file=sys.stderr)
+        return 2
+    con = duckdb.connect(str(args.db), read_only=True)
+    try:
+        rows = next_quarter(con)
+        score = backtest(con)
+    except duckdb.CatalogException:
+        print(
+            f"jobmarket: {args.db} has no postings yet; run jobmarket load first", file=sys.stderr
+        )
+        return 2
+    finally:
+        con.close()
+    if not rows:
+        print("no postings to forecast from")
+        return 0
+    print(f"forecast for the quarter starting {rows[0].quarter}")
+    print(f"{'prov':<4} {'vacancies':>10}  {'rule':<10}  group")
+    for r in rows:
+        print(f"{r.province:<4} {r.vacancies:>10,.0f}  {r.method:<10}  {r.broad_category}")
+    if score["mape"] is None:
+        print("backtest: not enough history to score the rule yet")
+    else:
+        print(
+            f"backtest: mean absolute error {score['mape']}% over {score['scored']} past quarters"
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "forecast":
+        return _forecast(args)
     if not args.file.is_file():
         print(f"jobmarket: no such file: {args.file}", file=sys.stderr)
         return 2
