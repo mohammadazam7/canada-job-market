@@ -17,6 +17,7 @@ from pathlib import Path
 import duckdb
 
 from jobmarket.checks import run_checks
+from jobmarket.dashboard import write
 from jobmarket.forecast import backtest, next_quarter
 from jobmarket.ingest import load
 from jobmarket.marts import build_marts
@@ -48,6 +49,9 @@ def _parser() -> argparse.ArgumentParser:
     v.add_argument("--db", type=Path, default=Path("jobmarket.duckdb"))
     f = sub.add_parser("forecast", help="forecast next quarter's vacancies from the loaded months")
     f.add_argument("--db", type=Path, default=Path("jobmarket.duckdb"))
+    d = sub.add_parser("dashboard", help="write a static HTML page of the latest month")
+    d.add_argument("--db", type=Path, default=Path("jobmarket.duckdb"))
+    d.add_argument("--out", type=Path, default=Path("site"), help="folder for index.html")
     return parser
 
 
@@ -131,10 +135,28 @@ def _forecast(args: argparse.Namespace) -> int:
     return 0
 
 
+def _dashboard(args: argparse.Namespace) -> int:
+    if not args.db.is_file():
+        print(f"jobmarket: no such database: {args.db}; run jobmarket load first", file=sys.stderr)
+        return 2
+    con = duckdb.connect(str(args.db), read_only=True)
+    try:
+        page = write(con, args.out)
+    except (duckdb.CatalogException, ValueError):
+        print(f"jobmarket: {args.db} has no marts yet; run jobmarket load first", file=sys.stderr)
+        return 2
+    finally:
+        con.close()
+    print(f"wrote {page}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "forecast":
         return _forecast(args)
+    if args.command == "dashboard":
+        return _dashboard(args)
     if not args.file.is_file():
         print(f"jobmarket: no such file: {args.file}", file=sys.stderr)
         return 2

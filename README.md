@@ -69,6 +69,7 @@ pip install -e .
 jobmarket load job_bank_2026_11.csv --month 2026-11 --db jobmarket.duckdb
 jobmarket vacancies 14100356.csv --table 14100356 --db jobmarket.duckdb
 jobmarket forecast --db jobmarket.duckdb
+jobmarket dashboard --db jobmarket.duckdb --out site   # site/index.html
 ```
 
 The command loads the month into the DuckDB file, rebuilds the marts and prints
@@ -76,7 +77,9 @@ each quality check. Loading a month that is already there replaces it, so a
 corrected file can be loaded again; `--strict` exits with status 1 when a check
 fails, for a scheduled job. `jobmarket vacancies` loads a Job Vacancy and Wage Survey
 table from Statistics Canada (replacing an earlier load of the same table) and
-prints the postings against the survey's vacancies. The monthly files come from the Job Bank open data
+prints the postings against the survey's vacancies. `jobmarket dashboard` writes one
+self-contained HTML page of the latest month (no scripts or remote assets), ready for
+GitHub Pages. The monthly files come from the Job Bank open data
 page and are not kept in this repository.
 
 ## License
